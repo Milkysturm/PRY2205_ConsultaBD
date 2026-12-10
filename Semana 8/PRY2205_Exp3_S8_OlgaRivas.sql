@@ -1,11 +1,11 @@
-/* =====================================================================
+/* ────────────────────────────────────────────────────────────────────────────────
    PRY2205 - CONSULTA DE BASES DE DATOS
    Semana 8 - Actividad sumativa: "Aplicando control de acceso a bases de datos"
    Caso: DBMS COLLEGE - Biblioteca (préstamos y multas)
-   Alumna: Olga Rivas
-   Motor : Oracle Cloud (Autonomous Database 19c) -> usuario administrador ADMIN
-           (si se usa Oracle XE local: conectarse como SYSTEM y cambiar el
-            tablespace DATA por USERS)
+   Alumno: Olga Rivas Ahumada
+   Motor : Oracle Cloud (Autonomous Database 19c)
+           Usuario administrador: ADMIN
+           (en Oracle XE local se usaría SYSTEM y el tablespace USERS)
 
    ORDEN DE EJECUCIÓN (una conexión en SQL Developer por cada usuario):
      1) ADMIN          -> limpieza, usuarios, roles y privilegios de sistema
@@ -14,18 +14,18 @@
      3) PRY2205_USER2  -> CASO 2: secuencia e informe DETALLE_PRESTAMO_MENSUAL
      4) PRY2205_USER1  -> CASO 3.1: vista VW_RESUMEN_PRESTAMO_MENSUAL
                           CASO 3.2: planes de ejecución e índices
-   ===================================================================== */
+   ──────────────────────────────────────────────────────────────────────────────── */
 
 
 /* #####################################################################
    ##                     1) USUARIO: ADMIN                           ##
    ##################################################################### */
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 1.1 Limpieza previa (permite re-ejecutar el script sin errores).
 --     Los sinónimos públicos NO se borran con DROP USER ... CASCADE,
 --     por eso se eliminan explícitamente.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 BEGIN
     FOR s IN (SELECT synonym_name
                 FROM dba_synonyms
@@ -57,11 +57,11 @@ EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 
--- ---------------------------------------------------------------------
+-- -────────────────────────────────────────────────────────────────────────────────
 -- 1.2 CASO 1 - Creación de usuarios
 --     Cada usuario tiene: nombre, contraseña, tablespace por defecto,
 --     tablespace temporal y cuota de almacenamiento.
--- ---------------------------------------------------------------------
+-- ────────────────────────────────────────────────────────────────────────────────
 
 -- Dueño de las tablas del modelo (owner). Necesita espacio para tablas e índices.
 CREATE USER PRY2205_USER1
@@ -93,11 +93,11 @@ GRANT CREATE SEQUENCE  TO PRY2205_USER2;
 GRANT CREATE PROCEDURE TO PRY2205_USER2;
 GRANT CREATE ROLE      TO PRY2205_USER2;
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 1.4 CASO 1 - ROLES
 --     Estrategia: se agrupan en un ROL los conjuntos de privilegios
 --     relacionados, para administrarlos en bloque.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 
 -- PRY2205_ROL_D: privilegios de SISTEMA para el dueño/desarrollador (USER1).
 --   * Crear tablas (y, como dueño, crear índices sobre sus propias tablas)
@@ -138,26 +138,26 @@ SELECT grantee, granted_role
    ##                 2) USUARIO: PRY2205_USER1                       ##
    ##################################################################### */
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 2.1 Creación y poblamiento de las tablas del modelo
 --     Ejecutar AQUÍ, conectada como PRY2205_USER1, el script entregado
 --     en el AVA: PRY2205_Exp3_S8_CreaEsquemaPoblado (forma B).sql
 --     El script carga las fechas como texto 'DD/MM'||año, por eso antes
 --     se fija el formato de fecha de la sesión.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 ALTER SESSION SET NLS_DATE_FORMAT = 'DD/MM/YYYY';
 
 -- @"PRY2205_Exp3_S8_CreaEsquemaPoblado (forma B) 1.sql"
 
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 2.2 CASO 1 - Sinónimos
 --
 --   SINÓNIMOS PÚBLICOS: para los objetos que USER1 comparte con otros
 --   usuarios (USER2 los usa en el CASO 2). Así USER2 no necesita conocer
 --   el nombre real ni el esquema dueño de las tablas.
 --   Solo se crean para las tablas estrictamente necesarias en el informe.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 CREATE OR REPLACE PUBLIC SYNONYM SYN_PRESTAMO          FOR PRY2205_USER1.PRESTAMO;
 CREATE OR REPLACE PUBLIC SYNONYM SYN_LIBRO             FOR PRY2205_USER1.LIBRO;
 CREATE OR REPLACE PUBLIC SYNONYM SYN_ALUMNO            FOR PRY2205_USER1.ALUMNO;
@@ -166,31 +166,30 @@ CREATE OR REPLACE PUBLIC SYNONYM SYN_VALOR_MULTA       FOR PRY2205_USER1.VALOR_M
 CREATE OR REPLACE PUBLIC SYNONYM SYN_REBAJA_MULTA      FOR PRY2205_USER1.REBAJA_MULTA;
 CREATE OR REPLACE PUBLIC SYNONYM SYN_DETALLE_PRESTAMO  FOR PRY2205_USER1.DETALLE_PRESTAMO_MENSUAL;
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 --   SINÓNIMOS PRIVADOS: para los objetos que solo usa el propio USER1
 --   al construir la vista del CASO 3.1. Quedan en su esquema y nadie
 --   más los ve.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 CREATE OR REPLACE SYNONYM PRV_DETALLE_PRESTAMO FOR PRY2205_USER1.DETALLE_PRESTAMO_MENSUAL;
 CREATE OR REPLACE SYNONYM PRV_ALUMNO           FOR PRY2205_USER1.ALUMNO;
 CREATE OR REPLACE SYNONYM PRV_CARRERA          FOR PRY2205_USER1.CARRERA;
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 2.3 CASO 1 - Privilegios de OBJETO al rol PRY2205_ROL_P
 --     El dueño de las tablas otorga al rol solo lo necesario para que
 --     USER2 construya y almacene el informe del CASO 2.
 --     (EJEMPLAR, EMPLEADO, EDITORIAL, AUTOR, ESCUELA, etc. NO se otorgan
 --      porque el informe no las necesita.)
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 GRANT SELECT ON PRESTAMO             TO PRY2205_ROL_P;
 GRANT SELECT ON LIBRO                TO PRY2205_ROL_P;
 GRANT SELECT ON ALUMNO               TO PRY2205_ROL_P;
 GRANT SELECT ON CARRERA              TO PRY2205_ROL_P;
 GRANT SELECT ON VALOR_MULTA_PRESTAMO TO PRY2205_ROL_P;
 GRANT SELECT ON REBAJA_MULTA         TO PRY2205_ROL_P;
--- Tabla destino del informe: consultar, insertar y borrar el periodo
--- antes de reprocesarlo (proceso mensual re-ejecutable).
-GRANT SELECT, INSERT, DELETE ON DETALLE_PRESTAMO_MENSUAL TO PRY2205_ROL_P;
+-- Tabla destino del informe: USER2 solo necesita consultarla e insertar.
+GRANT SELECT, INSERT ON DETALLE_PRESTAMO_MENSUAL TO PRY2205_ROL_P;
 
 -- Verificación de sinónimos y privilegios de objeto
 SELECT owner, synonym_name, table_owner, table_name
@@ -208,9 +207,9 @@ SELECT grantee, table_name, privilege
    ##                    CASO 2: Creación de informe                  ##
    ##################################################################### */
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 3.1 Secuencia para el número correlativo del informe
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 BEGIN
     EXECUTE IMMEDIATE 'DROP SEQUENCE SEQ_DET_PRESTAMO_MENSUAL';
 EXCEPTION WHEN OTHERS THEN NULL;   -- la secuencia aún no existe
@@ -222,15 +221,8 @@ CREATE SEQUENCE SEQ_DET_PRESTAMO_MENSUAL
     INCREMENT BY 1
     NOCACHE;
 
--- ---------------------------------------------------------------------
--- 3.2 Se elimina el periodo actual (si ya fue procesado) para no
---     duplicar el informe al re-ejecutar el proceso.
--- ---------------------------------------------------------------------
-DELETE FROM SYN_DETALLE_PRESTAMO
- WHERE fecha_proceso = TO_CHAR(SYSDATE, 'MM/YYYY');
-
--- ---------------------------------------------------------------------
--- 3.3 Informe Detalle Mensual de Préstamos
+--  ────────────────────────────────────────────────────────────────────────────────
+-- 3.2 Informe Detalle Mensual de Préstamos
 --   * Fecha de proceso   : mes y año de ejecución (MM/YYYY), paramétrica.
 --   * Periodo analizado  : préstamos INICIADOS el mismo mes del año
 --                          anterior a la ejecución (ADD_MONTHS -12).
@@ -240,7 +232,7 @@ DELETE FROM SYN_DETALLE_PRESTAMO
 --                          días no caen en ningún tramo), con rebaja por
 --                          carrera en convenio (REBAJA_MULTA), redondeado.
 --   * Acceso a los datos : SOLO mediante los sinónimos públicos del CASO 1.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 INSERT INTO SYN_DETALLE_PRESTAMO
        (correlativo, fecha_proceso, prestamoid, libro, ejemplarid,
         alumno, carrera, dias_atraso_devolucion, valor_multa)
@@ -312,7 +304,7 @@ SELECT correlativo             AS "CORRELATIVO",
    ##        CASO 3: Optimización de sentencias SQL                   ##
    ##################################################################### */
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 4.1 CASO 3.1 - Vista de solo lectura VW_RESUMEN_PRESTAMO_MENSUAL
 --   * Resume por carrera la información de DETALLE_PRESTAMO_MENSUAL del
 --     periodo actual (fecha de proceso = mes/año de ejecución).
@@ -324,7 +316,7 @@ SELECT correlativo             AS "CORRELATIVO",
 --   * VALOR_TOTAL_MULTA            : suma de las multas de la carrera.
 --   * Correlativo asignado después de ordenar por carrera (ROWNUM sobre
 --     una subconsulta ordenada). Acceso mediante sinónimos privados.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 CREATE OR REPLACE VIEW VW_RESUMEN_PRESTAMO_MENSUAL AS
 SELECT ROWNUM                          AS correlativo,
        r.fecha_proceso,
@@ -357,20 +349,20 @@ WITH READ ONLY;
 -- Resultado de la vista (ordenado por carrera ascendente)
 SELECT * FROM VW_RESUMEN_PRESTAMO_MENSUAL;
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 4.2 CASO 3.2 - Plan de ejecución ANTES de crear índices
 --     (en SQL Developer también se puede ver con F10 / "Explicar plan").
 --     Se observan accesos TABLE ACCESS FULL / STORAGE FULL sobre
 --     DETALLE_PRESTAMO_MENSUAL, ALUMNO y CARRERA.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 EXPLAIN PLAN SET STATEMENT_ID = 'ANTES_INDICES' FOR
 SELECT * FROM VW_RESUMEN_PRESTAMO_MENSUAL;
 
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'ANTES_INDICES', 'TYPICAL'));
 
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 -- 4.3 CASO 3.2 - Creación de índices (USER1 es el dueño de las tablas)
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 
 -- a) Detalle mensual: la vista filtra por FECHA_PROCESO y agrupa por
 --    CARRERA, leyendo además ALUMNO, DIAS_ATRASO y VALOR_MULTA.
@@ -398,11 +390,11 @@ BEGIN
 END;
 /
 
--- ---------------------------------------------------------------------
+-- ────────────────────────────────────────────────────────────────────────────────
 -- 4.4 CASO 3.2 - Plan de ejecución DESPUÉS de crear índices
 --     Ahora aparecen INDEX RANGE SCAN / INDEX FAST FULL SCAN sobre los
 --     índices creados en lugar de los accesos FULL a las tablas.
--- ---------------------------------------------------------------------
+--  ────────────────────────────────────────────────────────────────────────────────
 EXPLAIN PLAN SET STATEMENT_ID = 'DESPUES_INDICES' FOR
 SELECT * FROM VW_RESUMEN_PRESTAMO_MENSUAL;
 
@@ -414,4 +406,4 @@ SELECT index_name, table_name, column_name, column_position
  WHERE index_name LIKE 'IDX_%'
  ORDER BY index_name, column_position;
 
-/* ============================ FIN DEL SCRIPT ============================ */
+/* ──────────────────── FIN DEL SCRIPT ──────────────────── */
